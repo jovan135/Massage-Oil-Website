@@ -1,0 +1,105 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrderStatus {
+  NEW
+  CONFIRMED
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH_ON_DELIVERY
+}
+
+enum FulfillmentMethod {
+  DELIVERY
+  PICKUP
+}
+
+model Product {
+  id          String           @id @default(cuid())
+  name        String
+  slug        String           @unique
+  description String
+  image       String?
+  active      Boolean          @default(true)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  variants    ProductVariant[]
+}
+
+model ProductVariant {
+  id         String      @id @default(cuid())
+  productId  String
+  sizeLabel  String
+  priceCents Int
+  active     Boolean     @default(true)
+  sortOrder  Int         @default(0)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  orderItems OrderItem[]
+
+  @@unique([productId, sizeLabel])
+}
+
+model Order {
+  id                  String        @id @default(cuid())
+  orderNumber         String        @unique
+  fulfillmentMethod   FulfillmentMethod @default(DELIVERY)
+  customerName        String
+  customerPhone       String
+  customerEmail       String?
+  addressLine1        String
+  addressLine2        String?
+  city                String
+  deliveryNotes       String?
+  deliveryDate        String
+  deliveryWindowStart String
+  deliveryWindowEnd   String
+  deliveryFeeCents    Int
+  subtotalCents       Int
+  totalCents          Int
+  status              OrderStatus   @default(NEW)
+  paymentMethod       PaymentMethod @default(CASH_ON_DELIVERY)
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  items               OrderItem[]
+}
+
+model OrderItem {
+  id                  String         @id @default(cuid())
+  orderId             String
+  productId           String
+  productNameSnapshot String
+  variantId           String
+  sizeLabelSnapshot   String
+  unitPriceCents      Int
+  quantity            Int
+  lineTotalCents      Int
+  createdAt           DateTime       @default(now())
+  order               Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variant             ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+}
+
+model BusinessSettings {
+  id                String   @id @default("default")
+  businessName      String
+  businessEmail     String
+  businessPhone     String
+  deliveryFeeCents  Int
+  deliveryStartHour Int
+  deliveryEndHour   Int
+  activeWeekdays    String
+  serviceAreaNotice String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
